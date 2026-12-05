@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "日志检索工具",
+  "version": "1.3.0",
+  "identifier": "com.logsearch.desktop",
+  "build": {
+    "frontendDist": "../ui",
+    "windows": { "staticVCRuntime": false }
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main", "title": "日志检索工具", "theme": "light", "width": 1220, "height": 780,
+      "minWidth": 780, "minHeight": 530, "center": true, "dragDropEnabled": true
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

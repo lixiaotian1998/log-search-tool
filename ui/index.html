@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>日志检索工具</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="search-views.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="panes.js" defer></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="brand">
+        <button
+          type="button"
+          id="toggleSidebar"
+          aria-label="收起侧栏"
+          title="收起侧栏"
+          aria-controls="navigationPane"
+          aria-expanded="true"
+        >
+          <span class="win-icon" aria-hidden="true">&#xE700;</span>
+        </button>
+        <img
+          class="brand-mark"
+          src="app-mark.png"
+          alt=""
+          width="34"
+          height="34"
+        />
+        <h1>日志检索</h1>
+      </div>
+      <form id="searchForm" class="searchbar">
+        <span class="search-scope">全部来源</span>
+        <div class="search-command">
+          <div class="querybox">
+            <span class="glass" aria-hidden="true"></span>
+            <input
+              id="query"
+              aria-label="检索关键词"
+              aria-keyshortcuts="Control+Shift+F"
+              placeholder="搜索关键词或正则表达式"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="query-shortcut" aria-hidden="true">Ctrl+Shift+F</kbd>
+            <button
+              type="button"
+              id="favorite"
+              class="symbol"
+              aria-label="收藏当前关键词"
+              title="收藏当前关键词"
+              aria-pressed="false"
+            ></button>
+            <button
+              type="button"
+              id="history"
+              title="历史与收藏"
+              aria-controls="historyPanel"
+              aria-expanded="false"
+            >
+              <span aria-hidden="true" class="win-icon">&#xE81C;</span
+              ><span class="history-text">历史</span>
+            </button>
+          </div>
+          <div class="filter-flags">
+            <label><input id="regex" type="checkbox" /> 正则</label>
+            <label><input id="case" type="checkbox" /> 区分大小写</label>
+          </div>
+          <button type="submit" class="primary" id="search">检索</button>
+          <button type="button" id="stop" hidden>停止</button>
+          <div
+            class="hit-navigation"
+            role="group"
+            aria-label="浏览检索命中"
+            aria-describedby="position resultDraft"
+          >
+            <span id="position" title="当前命中 / 总命中"></span>
+            <div class="hit-steps">
+              <button
+                id="prevHit"
+                type="button"
+                title="上一处命中 · Shift+F3"
+                aria-label="上一处命中"
+                aria-keyshortcuts="Shift+F3"
+                aria-controls="hits reader context"
+                disabled
+              >
+                <span aria-hidden="true" class="win-icon">&#xE70E;</span>上一处
+              </button>
+              <button
+                id="nextHit"
+                type="button"
+                title="下一处命中 · F3"
+                aria-label="下一处命中"
+                aria-keyshortcuts="F3"
+                aria-controls="hits reader context"
+                disabled
+              >
+                <span aria-hidden="true" class="win-icon">&#xE70D;</span>下一处
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+      <div class="actions toolbar-actions">
+        <button
+          type="button"
+          id="advanced"
+          aria-controls="filters"
+          aria-expanded="false"
+        >
+          <span aria-hidden="true" class="win-icon">&#xE71C;</span>筛选</button
+        ><button type="button" id="clear" title="清空关键词和检索结果 · Ctrl+L">
+          清空
+        </button>
+        <div class="actions tools">
+          <button
+            id="preferences"
+            title="阅读设置"
+            aria-controls="prefsPanel"
+            aria-expanded="false"
+          >
+            <span aria-hidden="true" class="win-icon">&#xE713;</span
+            >阅读设置</button
+          ><button id="theme" title="切换深浅色">浅色</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="historyPanel" class="popup" hidden></div>
+    <section id="prefsPanel" class="popup prefs" hidden aria-label="阅读设置">
+      <label
+        >字号
+        <input
+          id="fontSize"
+          type="number"
+          min="10"
+          max="32"
+          value="14" /></label
+      ><label
+        >上下文行数
+        <input id="radius" type="number" min="0" max="50" value="5" /></label
+      ><label><input id="wrap" type="checkbox" checked /> 自动换行</label>
+    </section>
+    <section id="filters" hidden aria-label="高级筛选">
+      <div class="filterrow">
+        <label
+          >匹配
+          <select id="mode">
+            <option value="any">任一</option>
+            <option value="all">全部</option>
+          </select></label
+        ><label
+          >排除 <input id="exclude" type="text" autocomplete="off" /></label
+        ><label
+          >编码
+          <select id="encoding"></select
+        ></label>
+      </div>
+      <div class="filterrow">
+        <div class="time-range">
+          <input
+            id="from"
+            type="text"
+            aria-label="开始时间"
+            placeholder="开始时间"
+          />
+          <span aria-hidden="true">—</span>
+          <input
+            id="to"
+            type="text"
+            aria-label="结束时间"
+            placeholder="结束时间"
+          />
+        </div>
+        <div id="levels" role="group" aria-label="日志级别"></div>
+        <button id="apply">应用筛选</button
+        ><span id="filterState" class="filename" role="status"></span>
+      </div>
+    </section>
+    <main>
+      <div class="navigation" id="navigationPane">
+        <div
+          class="sash"
+          role="separator"
+          tabindex="0"
+          aria-label="调整导航宽度"
+          aria-controls="navigationPane"
+          aria-orientation="vertical"
+        ></div>
+        <div role="tablist" class="sidebar-tabs" aria-label="导航">
+          <button
+            id="sourceTab"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="sourcePane"
+          >
+            来源 <span id="sourceCount" class="count">0</span>
+          </button>
+          <button
+            id="resultsTab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="matchPane"
+            tabindex="-1"
+          >
+            结果 <span id="hitCount" class="count">0</span>
+          </button>
+        </div>
+        <aside
+          class="sources"
+          id="sourcePane"
+          role="tabpanel"
+          aria-labelledby="sourceTab"
+        >
+          <div class="panehead">
+            <h2>
+              <button
+                class="section-toggle"
+                id="sourcesToggle"
+                aria-controls="tree"
+                aria-expanded="true"
+              >
+                日志来源
+                <span class="win-icon" aria-hidden="true">&#xE70D;</span>
+              </button>
+            </h2>
+
+            <button id="sourceView" hidden>显示全部</button>
+          </div>
+          <div class="source-actions">
+            <button id="files" title="选择文件" aria-label="选择文件">
+              <span aria-hidden="true" class="win-icon">&#xE8E5;</span
+              >文件</button
+            ><button id="folder" title="选择文件夹" aria-label="选择文件夹">
+              <span aria-hidden="true" class="win-icon">&#xE8B7;</span>文件夹
+            </button>
+            <button
+              id="remove"
+              title="移除选中的来源"
+              aria-label="移除选中的来源"
+              disabled
+            >
+              <span aria-hidden="true" class="win-icon">&#xE74D;</span>移除
+            </button>
+          </div>
+          <div id="tree" role="tree" aria-label="日志来源"></div>
+        </aside>
+        <section
+          class="matches"
+          id="matchPane"
+          role="tabpanel"
+          aria-labelledby="resultsTab"
+          hidden
+        >
+          <div class="result-filter-box">
+            <div class="result-field">
+              <span class="glass" aria-hidden="true"></span
+              ><input
+                id="resultFilter"
+                placeholder="在结果中筛选"
+                aria-label="在结果中筛选"
+                autocomplete="off"
+                spellcheck="false"
+              /><button
+                id="clearResultFilter"
+                type="button"
+                aria-label="清除结果筛选"
+                title="清除结果筛选"
+              >
+                ×
+              </button>
+            </div>
+            <span id="resultFilterSummary" role="status"></span>
+          </div>
+          <div id="resultDraft" role="status" hidden></div>
+          <div id="hits" role="listbox" aria-label="检索命中" tabindex="0">
+            <div id="hitRows"></div>
+            <div class="list-empty">
+              <span class="win-icon" aria-hidden="true">&#xE721;</span
+              ><span id="emptyResults">等待检索</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="workspace">
+        <section class="document" id="documentPane">
+          <div class="panehead">
+            <div class="headgroup">
+              <span class="reader-emblem"
+                ><span aria-hidden="true" class="win-icon">&#xE8A5;</span></span
+              >
+              <h2 class="reader-heading">
+                <span id="fileName" class="filename"></span>
+                <span class="reader-label">原文</span>
+              </h2>
+              <span id="contextLine"></span>
+            </div>
+            <div class="actions">
+              <button id="copy" disabled>
+                <span aria-hidden="true" class="win-icon">&#xE8C8;</span
+                >复制命中</button
+              ><button
+                type="button"
+                id="openFileFind"
+                aria-controls="fileFindBar"
+                aria-expanded="false"
+                aria-keyshortcuts="Control+F"
+                title="文件内查找 · Ctrl+F"
+              >
+                <span class="win-icon" aria-hidden="true">&#xE721;</span
+                >文件内查找</button
+              ><button id="filterView" hidden></button
+              ><button
+                id="prevPage"
+                title="上一页原文"
+                aria-label="上一页原文"
+                disabled
+              >
+                <span aria-hidden="true" class="win-icon"
+                  >&#xE70E;</span
+                ></button
+              ><button
+                id="nextPage"
+                title="下一页原文"
+                aria-label="下一页原文"
+                disabled
+              >
+                <span aria-hidden="true" class="win-icon">&#xE70D;</span>下页
+              </button>
+            </div>
+          </div>
+          <div id="fileFindBar" hidden role="search" aria-label="文件内查找">
+            <label for="fileFindInput">文件内查找</label
+            ><input
+              id="fileFindInput"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="输入查找内容"
+            />
+            <span id="fileFindPosition" aria-live="polite"></span
+            ><button
+              id="fileFindPrev"
+              aria-label="文件内上一处"
+              title="上一处 · Shift+Enter"
+            >
+              ↑</button
+            ><button
+              id="fileFindNext"
+              aria-label="文件内下一处"
+              title="下一处 · Enter"
+            >
+              ↓</button
+            ><button id="closeFileFind" title="返回原命中 · Esc">
+              返回原命中
+            </button>
+          </div>
+          <div id="reader" class="reader" tabindex="0" aria-label="日志正文">
+            <div class="empty">
+              <span class="empty-glyph win-icon" aria-hidden="true"
+                >&#xE8A5;</span
+              >
+              <strong>打开日志，开始检索</strong>
+              <p>拖入日志或文件夹，也支持 ZIP、TAR 和 GZ 压缩包。</p>
+              <div class="empty-actions">
+                <button class="primary" data-pick="files">
+                  <span aria-hidden="true" class="win-icon">&#xE8E5;</span
+                  >选择文件</button
+                ><button data-pick="folder">
+                  <span aria-hidden="true" class="win-icon">&#xE8B7;</span
+                  >选择文件夹
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="context" id="contextPane" hidden>
+          <div class="panehead">
+            <div class="headgroup">
+              <span aria-hidden="true" class="win-icon">&#xE8FD;</span>
+              <h2>
+                <button
+                  class="section-toggle"
+                  id="contextToggle"
+                  aria-controls="context"
+                  aria-expanded="true"
+                >
+                  <span id="contextTitle">原文上下文</span>
+                  <span class="win-icon" aria-hidden="true">&#xE70D;</span>
+                </button>
+              </h2>
+            </div>
+          </div>
+          <div
+            id="context"
+            class="reader"
+            tabindex="0"
+            aria-label="原文上下文"
+          ></div>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <div class="status">
+        <i></i><span id="status" role="status">就绪</span>
+      </div>
+      <div class="actions">
+        <button id="export" disabled>
+          <span aria-hidden="true" class="win-icon">&#xE896;</span><span id="exportLabel">导出命中</span>
+        </button>
+      </div>
+    </footer>
+    <div id="drop" hidden>松开以添加日志来源</div>
+  </body>
+</html>
